@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>五十音表</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: linear-gradient(160deg, #fff5f8 0%, #fffbeb 52%, #eff8ff 100%);
+      color: #5b3a4a;
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic", sans-serif;
+      user-select: none;
+    }
+    .app {
+      width: 100%;
+      height: 100%;
+      padding: clamp(6px, 1.4vw, 14px);
+      display: flex;
+      flex-direction: column;
+    }
+    .grid {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(0, 1fr));
+      gap: clamp(4px, 0.9vw, 10px);
+      direction: rtl;
+    }
+    .kana-tile {
+      all: unset;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      direction: ltr;
+      background: #ffffff;
+      border: 2px solid #f9a8d4;
+      border-radius: clamp(10px, 1.8vw, 18px);
+      box-shadow: 0 3px 0 #f472b6, 0 6px 12px rgba(244, 114, 182, 0.16);
+      color: #4a2c3d;
+      font-weight: 800;
+      font-size: clamp(1.1rem, 4.4vw, 3.3rem);
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 90ms ease, background-color 140ms ease, box-shadow 140ms ease;
+    }
+    .kana-tile:hover {
+      background: #fff0f6;
+      border-color: #f472b6;
+    }
+    .kana-tile:active,
+    .kana-tile.is-active {
+      transform: translateY(2px) scale(0.95);
+      background: #fce7f3;
+      border-color: #ec4899;
+      box-shadow: 0 1px 0 #ec4899;
+    }
+    .kana-empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .mark-btn {
+      all: unset;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      direction: ltr;
+      border-radius: clamp(10px, 1.8vw, 18px);
+      font-weight: 900;
+      font-size: clamp(1.05rem, 3.6vw, 2.5rem);
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 90ms ease, box-shadow 140ms ease, background-color 140ms ease;
+    }
+    .mark-daku {
+      background: #e0f2fe;
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 3px 0 #38bdf8, 0 6px 12px rgba(56, 189, 248, 0.18);
+      color: #0369a1;
+    }
+    .mark-handaku {
+      background: #fef3c7;
+      border: 2px solid #fcd34d;
+      box-shadow: 0 3px 0 #f59e0b, 0 6px 12px rgba(245, 158, 11, 0.18);
+      color: #b45309;
+    }
+    .mark-small {
+      background: #f3e8ff;
+      border: 2px solid #d8b4fe;
+      box-shadow: 0 3px 0 #a855f7, 0 6px 12px rgba(168, 85, 247, 0.18);
+      color: #6b21a8;
+    }
+    .mark-voice {
+      background: #dcfce7;
+      border: 2px solid #86efac;
+      box-shadow: 0 3px 0 #22c55e, 0 6px 12px rgba(34, 197, 94, 0.18);
+      color: #166534;
+      flex-direction: column;
+      gap: 2px;
+      font-size: clamp(0.95rem, 2.8vw, 1.9rem);
+    }
+    .mark-voice-sub {
+      font-size: clamp(0.55rem, 1.4vw, 0.9rem);
+      font-weight: 700;
+      opacity: 0.85;
+    }
+    .mark-btn.is-active {
+      transform: translateY(2px) scale(0.95);
+      background: #fbcfe8;
+      border-color: #ec4899;
+      box-shadow: 0 1px 0 #db2777;
+      color: #9d174d;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(91, 58, 74, 0.9);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 20;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div id="grid" class="grid" aria-label="五十音表"></div>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // 列（右から左：あ行〜わ行）
+    const COLS = [
+      ['あ', 'い', 'う', 'え', 'お'],
+      ['か', 'き', 'く', 'け', 'こ'],
+      ['さ', 'し', 'す', 'せ', 'そ'],
+      ['た', 'ち', 'つ', 'て', 'と'],
+      ['な', 'に', 'ぬ', 'ね', 'の'],
+      ['は', 'ひ', 'ふ', 'へ', 'ほ'],
+      ['ま', 'み', 'む', 'め', 'も'],
+      ['や', '',   'ゆ', '',   'よ'],
+      ['ら', 'り', 'る', 'れ', 'ろ'],
+      ['わ', 'を', 'ん', '',   '']
+    ];
+
+    const DAKU_MAP = {
+      'か': 'が', 'き': 'ぎ', 'く': 'ぐ', 'け': 'げ', 'こ': 'ご',
+      'さ': 'ざ', 'し': 'じ', 'す': 'ず', 'せ': 'ぜ', 'そ': 'ぞ',
+      'た': 'だ', 'ち': 'ぢ', 'つ': 'づ', 'て': 'で', 'と': 'ど',
+      'は': 'ば', 'ひ': 'び', 'ふ': 'ぶ', 'へ': 'べ', 'ほ': 'ぼ'
+    };
+
+    const state = { mark: 'none', lastBase: 'あ', voiceIdx: 0, audioCtx: null, voices: [] };
+    const VOICE_PRESETS = [
+      { label: 'ひめ', pitch: 1.38, rate: 0.92, tone: 880, names: ['Kyoko', 'Nanami', 'Haruka', 'Mizuki', 'Google 日本語'] },
+      { label: 'まろ', pitch: 0.82, rate: 0.86, tone: 520, names: ['Ichiro', 'Keita', 'Naoto', 'Google 日本語'] },
+      { label: 'うた', pitch: 1.55, rate: 1.04, tone: 1040, names: ['Haruka', 'Kyoko', 'Google 日本語'] },
+      { label: 'ゆる', pitch: 1.12, rate: 0.72, tone: 680, names: ['Mizuki', 'Nanami', 'Kyoko'] }
+    ];
+    const gridEl = document.getElementById('grid');
+    const toastEl = document.getElementById('toast');
+
+    function loadVoices() {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        const list = window.speechSynthesis.getVoices() || [];
+        state.voices = list.filter((v) => /ja/i.test(v.lang));
+      } catch (_) {}
+    }
+
+    function getVoicePreset() {
+      return VOICE_PRESETS[state.voiceIdx % VOICE_PRESETS.length];
+    }
+
+    function pickVoiceForPreset(preset) {
+      if (!state.voices.length) loadVoices();
+      for (const name of preset.names) {
+        const found = state.voices.find((v) => v.name.includes(name));
+        if (found) return found;
+      }
+      return state.voices[state.voiceIdx % Math.max(1, state.voices.length)] || null;
+    }
+
+    function toSpeechText(text) {
+      const map = {
+        'ぁ': 'ちいさいあ', 'ぃ': 'ちいさいい', 'ぅ': 'ちいさいう', 'ぇ': 'ちいさいえ', 'ぉ': 'ちいさいお',
+        'っ': 'ちいさいつ', 'ゃ': 'ちいさいや', 'ゅ': 'ちいさいゆ', 'ょ': 'ちいさいよ', 'ゎ': 'ちいさいわ',
+        '゛': 'てんてん', '゜': 'まる', '小': 'ちいさい'
+      };
+      return map[text] || text;
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1100);
+    }
+
+    function playTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!state.audioCtx) state.audioCtx = new AudioCtx();
+        if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+        const preset = getVoicePreset();
+        const now = state.audioCtx.currentTime;
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(preset.tone, now);
+        osc.frequency.exponentialRampToValueAtTime(preset.tone * 1.25, now + 0.06);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.04, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } catch (_) {}
+    }
+
+    function applyMark(baseChar, mark) {
+      if (!baseChar) return '';
+      if (mark === 'daku') return DAKU_MAP[baseChar] || baseChar;
+      if (mark === 'handaku') return HANDAKU_MAP[baseChar] || baseChar;
+      if (mark === 'small') return SMALL_MAP[baseChar] || baseChar;
+      return baseChar;
+    }
+
+    function speakText(text, el) {
+      if (el) {
+        el.classList.add('is-active');
+        setTimeout(() => el.classList.remove('is-active'), 220);
+      }
+      playTone();
+      try {
+        if ('speechSynthesis' in window) {
+          const preset = getVoicePreset();
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(toSpeechText(text));
+          u.lang = 'ja-JP';
+          const voice = pickVoiceForPreset(preset);
+          if (voice) u.voice = voice;
+          u.pitch = preset.pitch;
+          u.rate = preset.rate;
+          u.volume = 1.0;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (_) {
+        showToast('音声再生できません');
+      }
+    }
+
+    function createMarkBtn(label, markType, extraClass) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mark-btn ${extraClass} ${state.mark === markType ? 'is-active' : ''}`;
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        state.mark = state.mark === markType ? 'none' : markType;
+        render();
+        const spoken = applyMark(state.lastBase, state.mark) || label;
+        showToast(state.mark === 'none' ? 'もとにもどしたよ' : `${label} にしたよ`);
+        speakText(spoken, btn);
+      });
+      return btn;
+    }
+
+    function createVoiceBtn() {
+      const preset = getVoicePreset();
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mark-btn mark-voice';
+      btn.innerHTML = `<span>声</span><span class="mark-voice-sub">${preset.label}</span>`;
+      btn.addEventListener('click', () => {
+        state.voiceIdx = (state.voiceIdx + 1) % VOICE_PRESETS.length;
+        render();
+        const nextPreset = getVoicePreset();
+        const sample = applyMark(state.lastBase, state.mark) || 'あ';
+        showToast(`声：${nextPreset.label}`);
+        speakText(sample, btn);
+      });
+      return btn;
+    }
+
+    function render() {
+      gridEl.innerHTML = '';
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 10; col++) {
+          const baseChar = COLS[col][row];
+
+          if (col === 9 && row === 3) {
+            gridEl.appendChild(createMarkBtn('゛', 'daku', 'mark-daku'));
+            continue;
+          }
+          if (col === 9 && row === 4) {
+            gridEl.appendChild(createMarkBtn('゜', 'handaku', 'mark-handaku'));
+            continue;
+          }
+          if (col === 7 && row === 1) {
+            gridEl.appendChild(createMarkBtn('小', 'small', 'mark-small'));
+            continue;
+          }
+          if (col === 7 && row === 3) {
+            gridEl.appendChild(createVoiceBtn());
+            continue;
+          }
+          if (!baseChar) {
+            const empty = document.createElement('div');
+            empty.className = 'kana-empty';
+            gridEl.appendChild(empty);
+            continue;
+          }
+
+          const displayChar = applyMark(baseChar, state.mark);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'kana-tile';
+          btn.dataset.base = baseChar;
+          btn.textContent = displayChar;
+          btn.addEventListener('click', () => {
+            state.lastBase = baseChar;
+            speakText(displayChar, btn);
+          });
+          gridEl.appendChild(btn);
+        }
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    render();
+  </script>
+</body>
+</html>
